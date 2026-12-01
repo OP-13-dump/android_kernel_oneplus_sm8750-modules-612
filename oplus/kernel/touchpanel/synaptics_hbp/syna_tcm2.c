@@ -914,6 +914,13 @@ static void syna_dev_report_input_events(struct syna_tcm *tcm)
 				input_sync(input_dev);
 				input_report_key(input_dev, KEY_WAKEUP, 0);
 				input_sync(input_dev);
+			} else if (touch_data->gesture_id == STAP_DETECT) {
+				/*
+				 * Single tap is consumed by the sensors HAL through
+				 * the single_tap_pressed node, not as a keycode.
+				 */
+				tcm->single_tap_pressed = 1;
+				sysfs_notify(&tcm->pdev->dev.kobj, NULL, "single_tap_pressed");
 			} else {
 				input_report_key(input_dev, KEY_GESTURE_START + touch_data->gesture_type, 1);
 				input_sync(input_dev);

@@ -892,6 +892,22 @@ exit:
 static struct kobj_attribute kobj_attr_gesture_coordinate =
 	__ATTR(gesture_coordinate, 0444, syna_sysfs_gesture_coordinate_show, NULL);
 
+static ssize_t syna_sysfs_single_tap_pressed_show(struct device *dev,
+		struct device_attribute *attr, char *buf)
+{
+	struct syna_tcm *tcm = dev_get_drvdata(dev);
+	int pressed;
+
+	if (!tcm)
+		return -ENODEV;
+
+	pressed = xchg(&tcm->single_tap_pressed, 0);
+
+	return scnprintf(buf, PAGE_SIZE, "%d\n", pressed);
+}
+
+static DEVICE_ATTR(single_tap_pressed, 0444, syna_sysfs_single_tap_pressed_show, NULL);
+
 
 /**
  * fingerprint_trigger()
@@ -1006,11 +1022,21 @@ int syna_sysfs_create_dir(struct syna_tcm *tcm,
 		return retval;
 	}
 
+	retval = device_create_file(&pdev->dev, &dev_attr_single_tap_pressed);
+	if (retval < 0) {
+		LOGE("Fail to create single_tap_pressed\n");
+
+		sysfs_remove_group(tcm->sysfs_dir, &attr_group);
+		kobject_put(tcm->sysfs_dir);
+		return retval;
+	}
+
 #ifdef HAS_TESTING_FEATURE
 	retval = syna_testing_create_dir(tcm, g_sysfs_dir);
 	if (retval < 0) {
 		LOGE("Fail to create testing sysfs\n");
 
+		device_remove_file(&pdev->dev, &dev_attr_single_tap_pressed);
 		sysfs_remove_group(tcm->sysfs_dir, &attr_group);
 		kobject_put(tcm->sysfs_dir);
 		return retval;
@@ -1042,6 +1068,7 @@ void syna_sysfs_remove_dir(struct syna_tcm *tcm)
 		syna_testing_remove_dir();
 #endif
 
+		device_remove_file(&tcm->pdev->dev, &dev_attr_single_tap_pressed);
 		sysfs_remove_group(tcm->sysfs_dir, &attr_group);
 
 		kobject_put(tcm->sysfs_dir);
