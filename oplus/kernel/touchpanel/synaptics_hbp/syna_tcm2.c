@@ -733,9 +733,6 @@ static void syna_dev_free_input_events(struct syna_tcm *tcm)
  */
 #define SYNA_GESTURE_MASK_DOUBLE_TAP	BIT(0)
 
-/* Two single taps closer than this make a double tap. */
-#define SYNA_DOUBLE_TAP_WINDOW_MS	300
-
 static void syna_dev_report_single_tap(struct syna_tcm *tcm)
 {
 	/*
@@ -757,12 +754,14 @@ static void syna_dev_single_tap_work(struct work_struct *work)
 /*
  * With single tap enabled the firmware stops reporting double taps and
  * reports every tap as a single tap instead. When double tap to wake is
- * enabled too, hold a single tap back for SYNA_DOUBLE_TAP_WINDOW_MS and
+ * enabled too, hold a single tap back for double_tap_window_ms and
  * turn a second tap within that window into the usual double tap wake.
  */
 static void syna_dev_handle_single_tap(struct syna_tcm *tcm,
 		struct input_dev *input_dev)
 {
+	unsigned int window_ms;
+
 	if (!(tcm->gesture_type & SYNA_GESTURE_MASK_DOUBLE_TAP)) {
 		syna_dev_report_single_tap(tcm);
 		return;
@@ -778,9 +777,9 @@ static void syna_dev_handle_single_tap(struct syna_tcm *tcm,
 	}
 
 	/* Keep the system awake until we know which tap this was. */
-	pm_wakeup_dev_event(&tcm->pdev->dev, SYNA_DOUBLE_TAP_WINDOW_MS + 100, false);
-	schedule_delayed_work(&tcm->single_tap_work,
-			msecs_to_jiffies(SYNA_DOUBLE_TAP_WINDOW_MS));
+	window_ms = READ_ONCE(tcm->double_tap_window_ms);
+	pm_wakeup_dev_event(&tcm->pdev->dev, window_ms + 100, false);
+	schedule_delayed_work(&tcm->single_tap_work, msecs_to_jiffies(window_ms));
 }
 
 static void syna_dev_report_input_events(struct syna_tcm *tcm)
@@ -3698,6 +3697,7 @@ static int syna_dev_probe(struct platform_device *pdev)
 
 	device_init_wakeup(&pdev->dev, 1);
 	INIT_DELAYED_WORK(&tcm->single_tap_work, syna_dev_single_tap_work);
+	tcm->double_tap_window_ms = SYNA_DOUBLE_TAP_WINDOW_DEFAULT_MS;
 	init_completion(&tcm->report_complete);
 
 	tcm->is_update_log = 0;

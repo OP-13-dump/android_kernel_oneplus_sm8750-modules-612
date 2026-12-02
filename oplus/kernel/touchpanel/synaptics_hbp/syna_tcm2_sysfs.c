@@ -908,6 +908,42 @@ static ssize_t syna_sysfs_single_tap_pressed_show(struct device *dev,
 
 static DEVICE_ATTR(single_tap_pressed, 0444, syna_sysfs_single_tap_pressed_show, NULL);
 
+static ssize_t syna_sysfs_double_tap_window_ms_show(struct device *dev,
+		struct device_attribute *attr, char *buf)
+{
+	struct syna_tcm *tcm = dev_get_drvdata(dev);
+
+	if (!tcm)
+		return -ENODEV;
+
+	return scnprintf(buf, PAGE_SIZE, "%u\n", READ_ONCE(tcm->double_tap_window_ms));
+}
+
+static ssize_t syna_sysfs_double_tap_window_ms_store(struct device *dev,
+		struct device_attribute *attr, const char *buf, size_t count)
+{
+	struct syna_tcm *tcm = dev_get_drvdata(dev);
+	unsigned int ms;
+	int retval;
+
+	if (!tcm)
+		return -ENODEV;
+
+	retval = kstrtouint(buf, 10, &ms);
+	if (retval < 0)
+		return retval;
+
+	if (ms < SYNA_DOUBLE_TAP_WINDOW_MIN_MS || ms > SYNA_DOUBLE_TAP_WINDOW_MAX_MS)
+		return -EINVAL;
+
+	WRITE_ONCE(tcm->double_tap_window_ms, ms);
+
+	return count;
+}
+
+static DEVICE_ATTR(double_tap_window_ms, 0644,
+		syna_sysfs_double_tap_window_ms_show, syna_sysfs_double_tap_window_ms_store);
+
 
 /**
  * fingerprint_trigger()
@@ -1031,11 +1067,22 @@ int syna_sysfs_create_dir(struct syna_tcm *tcm,
 		return retval;
 	}
 
+	retval = device_create_file(&pdev->dev, &dev_attr_double_tap_window_ms);
+	if (retval < 0) {
+		LOGE("Fail to create double_tap_window_ms\n");
+
+		device_remove_file(&pdev->dev, &dev_attr_single_tap_pressed);
+		sysfs_remove_group(tcm->sysfs_dir, &attr_group);
+		kobject_put(tcm->sysfs_dir);
+		return retval;
+	}
+
 #ifdef HAS_TESTING_FEATURE
 	retval = syna_testing_create_dir(tcm, g_sysfs_dir);
 	if (retval < 0) {
 		LOGE("Fail to create testing sysfs\n");
 
+		device_remove_file(&pdev->dev, &dev_attr_double_tap_window_ms);
 		device_remove_file(&pdev->dev, &dev_attr_single_tap_pressed);
 		sysfs_remove_group(tcm->sysfs_dir, &attr_group);
 		kobject_put(tcm->sysfs_dir);
@@ -1068,6 +1115,7 @@ void syna_sysfs_remove_dir(struct syna_tcm *tcm)
 		syna_testing_remove_dir();
 #endif
 
+		device_remove_file(&tcm->pdev->dev, &dev_attr_double_tap_window_ms);
 		device_remove_file(&tcm->pdev->dev, &dev_attr_single_tap_pressed);
 		sysfs_remove_group(tcm->sysfs_dir, &attr_group);
 

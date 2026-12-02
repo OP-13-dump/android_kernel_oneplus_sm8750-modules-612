@@ -56,6 +56,11 @@
 
 #define PLATFORM_DRIVER_NAME "synaptics_tcm_hbp"
 
+/* Two single taps closer than this make a double tap, see double_tap_window_ms. */
+#define SYNA_DOUBLE_TAP_WINDOW_DEFAULT_MS	250
+#define SYNA_DOUBLE_TAP_WINDOW_MIN_MS		100
+#define SYNA_DOUBLE_TAP_WINDOW_MAX_MS		600
+
 #define TOUCH_INPUT_NAME "touchpanel"
 #define TOUCH_INPUT_PHYS_PATH "synaptics_tcm/touch_input"
 
@@ -724,6 +729,7 @@ struct syna_tcm {
 	bool under_water;
 	int single_tap_pressed;
 	struct delayed_work single_tap_work;
+	unsigned int double_tap_window_ms;
 
 	unsigned int waiting_frame;
 	unsigned int wait_for_ioctl_operation;
