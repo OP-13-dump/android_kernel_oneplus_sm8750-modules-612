@@ -727,6 +727,62 @@ static void syna_dev_free_input_events(struct syna_tcm *tcm)
  * @return
  *    none.
  */
+/*
+ * Firmware gesture mask bit, as set by the touch daemon through
+ * DC_GESTURE_TYPE_ENABLE.
+ */
+#define SYNA_GESTURE_MASK_DOUBLE_TAP	BIT(0)
+
+/* Two single taps closer than this make a double tap. */
+#define SYNA_DOUBLE_TAP_WINDOW_MS	300
+
+static void syna_dev_report_single_tap(struct syna_tcm *tcm)
+{
+	/*
+	 * Single tap is consumed by the sensors HAL through
+	 * the single_tap_pressed node, not as a keycode.
+	 */
+	tcm->single_tap_pressed = 1;
+	sysfs_notify(&tcm->pdev->dev.kobj, NULL, "single_tap_pressed");
+}
+
+static void syna_dev_single_tap_work(struct work_struct *work)
+{
+	struct syna_tcm *tcm = container_of(to_delayed_work(work),
+			struct syna_tcm, single_tap_work);
+
+	syna_dev_report_single_tap(tcm);
+}
+
+/*
+ * With single tap enabled the firmware stops reporting double taps and
+ * reports every tap as a single tap instead. When double tap to wake is
+ * enabled too, hold a single tap back for SYNA_DOUBLE_TAP_WINDOW_MS and
+ * turn a second tap within that window into the usual double tap wake.
+ */
+static void syna_dev_handle_single_tap(struct syna_tcm *tcm,
+		struct input_dev *input_dev)
+{
+	if (!(tcm->gesture_type & SYNA_GESTURE_MASK_DOUBLE_TAP)) {
+		syna_dev_report_single_tap(tcm);
+		return;
+	}
+
+	if (cancel_delayed_work(&tcm->single_tap_work)) {
+		LOGI("Two single taps, reporting double tap\n");
+		input_report_key(input_dev, KEY_WAKEUP, 1);
+		input_sync(input_dev);
+		input_report_key(input_dev, KEY_WAKEUP, 0);
+		input_sync(input_dev);
+		return;
+	}
+
+	/* Keep the system awake until we know which tap this was. */
+	pm_wakeup_dev_event(&tcm->pdev->dev, SYNA_DOUBLE_TAP_WINDOW_MS + 100, false);
+	schedule_delayed_work(&tcm->single_tap_work,
+			msecs_to_jiffies(SYNA_DOUBLE_TAP_WINDOW_MS));
+}
+
 static void syna_dev_report_input_events(struct syna_tcm *tcm)
 {
 	unsigned int idx;
@@ -915,12 +971,7 @@ static void syna_dev_report_input_events(struct syna_tcm *tcm)
 				input_report_key(input_dev, KEY_WAKEUP, 0);
 				input_sync(input_dev);
 			} else if (touch_data->gesture_id == STAP_DETECT) {
-				/*
-				 * Single tap is consumed by the sensors HAL through
-				 * the single_tap_pressed node, not as a keycode.
-				 */
-				tcm->single_tap_pressed = 1;
-				sysfs_notify(&tcm->pdev->dev.kobj, NULL, "single_tap_pressed");
+				syna_dev_handle_single_tap(tcm, input_dev);
 			} else {
 				input_report_key(input_dev, KEY_GESTURE_START + touch_data->gesture_type, 1);
 				input_sync(input_dev);
@@ -3646,6 +3697,7 @@ static int syna_dev_probe(struct platform_device *pdev)
 	platform_set_drvdata(pdev, tcm);
 
 	device_init_wakeup(&pdev->dev, 1);
+	INIT_DELAYED_WORK(&tcm->single_tap_work, syna_dev_single_tap_work);
 	init_completion(&tcm->report_complete);
 
 	tcm->is_update_log = 0;
@@ -3856,6 +3908,7 @@ static int syna_dev_remove(struct platform_device *pdev)
 	syna_send_signal(tcm, SIGKILL);
 	syna_pal_sleep_ms(25);
 	tcm->driver_current_state = IS_REMOVE;
+	cancel_delayed_work_sync(&tcm->single_tap_work);
 
 	mutex_lock(&tcm->mutex);
 #if defined(ENABLE_HELPER)

@@ -723,6 +723,7 @@ struct syna_tcm {
 	bool enter_force_doze;
 	bool under_water;
 	int single_tap_pressed;
+	struct delayed_work single_tap_work;
 
 	unsigned int waiting_frame;
 	unsigned int wait_for_ioctl_operation;
