@@ -733,12 +733,23 @@ static void syna_dev_free_input_events(struct syna_tcm *tcm)
  */
 #define SYNA_GESTURE_MASK_DOUBLE_TAP	BIT(0)
 
+/*
+ * How long to keep the system awake after a single tap, so the sensors HAL
+ * gets to read single_tap_pressed and post its wake-up event.
+ */
+#define SYNA_SINGLE_TAP_WAKE_MS	500
+
 static void syna_dev_report_single_tap(struct syna_tcm *tcm)
 {
 	/*
 	 * Single tap is consumed by the sensors HAL through
-	 * the single_tap_pressed node, not as a keycode.
+	 * the single_tap_pressed node, not as a keycode. Unlike a key event,
+	 * where evdev holds a wakeup source until userspace reads it, nothing
+	 * keeps the system up across a sysfs_notify(). Without this the
+	 * system can suspend again before the HAL's poll() returns, and the
+	 * tap is only seen on the next unrelated wakeup, seconds later.
 	 */
+	pm_wakeup_dev_event(&tcm->pdev->dev, SYNA_SINGLE_TAP_WAKE_MS, false);
 	tcm->single_tap_pressed = 1;
 	sysfs_notify(&tcm->pdev->dev.kobj, NULL, "single_tap_pressed");
 }
