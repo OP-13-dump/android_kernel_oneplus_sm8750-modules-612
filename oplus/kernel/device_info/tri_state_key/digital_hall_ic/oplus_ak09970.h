@@ -162,6 +162,15 @@
 #define YBRP_TOL			        3000
 #define XBOP_TOL			        2001
 #define XBRP_TOL			        2000
+/*
+ * MID_STATE Y window. Y drops when leaving mid towards either end
+ * (mid ~16200 -> up ~13400 / down ~11000 on dodge), so mid->up only
+ * moves Y by ~2800. With the 3000 window the interrupt never fired
+ * when mid was entered from down (X >= 0 there only arms the down
+ * direction), leaving the slider stuck at mid.
+ */
+#define MID_YBOP_TOL			1501
+#define MID_YBRP_TOL			1500
 
 enum ak09970_panel_mode {
 	PRIMARY_PANEL = 0,

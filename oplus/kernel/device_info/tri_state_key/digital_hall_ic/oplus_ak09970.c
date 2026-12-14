@@ -640,26 +640,26 @@ static bool ak09970_update_threshold(int position, short lowthd, short highthd, 
 			data[0] = 0x00;
 			second_low = halldata->hall_x + XBRP_TOL;
 			second_high = halldata->hall_x + XBOP_TOL;
-			lowthd = halldata->hall_y +YBRP_TOL;
-			highthd = halldata->hall_y +YBOP_TOL;
+			lowthd = halldata->hall_y +MID_YBRP_TOL;
+			highthd = halldata->hall_y +MID_YBOP_TOL;
 		} else if ((halldata->hall_x < 0) && (halldata->hall_y >= 0)) {
 			data[0] = 0x02;
 			second_low = halldata->hall_x + XBRP_TOL;
 			second_high = halldata->hall_x + XBOP_TOL;
-			lowthd = halldata->hall_y - YBOP_TOL;
-			highthd = halldata->hall_y - YBRP_TOL;
+			lowthd = halldata->hall_y - MID_YBOP_TOL;
+			highthd = halldata->hall_y - MID_YBRP_TOL;
 		} else if ((halldata->hall_x >= 0) && (halldata->hall_y < 0)) {
 			data[0] = 0x01;
 			second_low = halldata->hall_x - YBOP_TOL;
 			second_high = halldata->hall_x - YBRP_TOL;
-			lowthd = halldata->hall_y + YBRP_TOL;
-			highthd = halldata->hall_y + YBOP_TOL;
+			lowthd = halldata->hall_y + MID_YBRP_TOL;
+			highthd = halldata->hall_y + MID_YBOP_TOL;
 		} else {
 			data[0] = 0x03;
 			second_low = halldata->hall_x - YBOP_TOL;
 			second_high = halldata->hall_x - YBRP_TOL;
-			lowthd = halldata->hall_y - YBOP_TOL;
-			highthd = halldata->hall_y - YBRP_TOL;
+			lowthd = halldata->hall_y - MID_YBOP_TOL;
+			highthd = halldata->hall_y - MID_YBRP_TOL;
 		}
 		data[1] = 0x16;
 		err = ak09970_i2c_write_block(g_chip, AK09970_REG_CNTL1, data, 2);
