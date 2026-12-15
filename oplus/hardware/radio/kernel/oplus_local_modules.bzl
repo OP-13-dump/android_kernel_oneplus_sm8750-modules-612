@@ -13,9 +13,18 @@ def define_oplus_local_modules():
         includes = ["."],
     )
 
+    define_oplus_ddk_module(
+        name = "oplus_mdmrst",
+        srcs = native.glob([
+            "mdmrst/oplus_mdmrst.c",
+        ]),
+        includes = ["."],
+    )
+
     ddk_copy_to_dist_dir(
         name = "oplus_hardware_radio",
         module_list = [
             "oplus_mdmfeature",
+            "oplus_mdmrst",
         ]
     )
