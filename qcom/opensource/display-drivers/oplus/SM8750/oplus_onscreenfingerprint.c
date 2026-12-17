@@ -221,6 +221,16 @@ int oplus_ofp_init(void *dsi_panel)
 	OFP_INFO("fp_type_compatible_mode:%d\n", p_oplus_ofp_params->fp_type_compatible_mode);
 	oplus_ofp_fp_type_compatible_mode_config();
 
+	/*
+	 * nothing in userspace on this rom sets ultra_low_power_aod_mode, so
+	 * default it on where the panel supports it: in aod the ddic then
+	 * self-refreshes at 1hz instead of its 30hz idle mode rate
+	 */
+	if (OPLUS_OFP_GET_ULTRA_LOW_POWER_AOD_CONFIG(p_oplus_ofp_params->fp_type)) {
+		p_oplus_ofp_params->ultra_low_power_aod_mode = 1;
+		OFP_INFO("ultra_low_power_aod_mode:%u\n", p_oplus_ofp_params->ultra_low_power_aod_mode);
+	}
+
 	if (oplus_ofp_is_supported()) {
 		/* indicates whether gamut needs to be bypassed in aod/fod scenarios or not */
 		p_oplus_ofp_params->need_to_bypass_gamut = utils->read_bool(utils->data, "oplus,ofp-need-to-bypass-gamut");
@@ -4176,8 +4186,12 @@ int oplus_ofp_ultra_low_power_aod_update(void *sde_encoder_virt)
 
 	hbm_enable = sde_connector_get_property(c_conn->base.state, CONNECTOR_PROP_HBM_ENABLE);
 
+	/*
+	 * the composer on this rom never tags the aod and icon layers, so an aod
+	 * frame without any layer flag is taken as an aod layer frame
+	 */
 	if (!(hbm_enable & OPLUS_OFP_PROPERTY_ICON_LAYER)
-		&& (hbm_enable & OPLUS_OFP_PROPERTY_AOD_LAYER)
+		&& ((hbm_enable & OPLUS_OFP_PROPERTY_AOD_LAYER) || !hbm_enable)
 			&& p_oplus_ofp_params->ultra_low_power_aod_mode) {
 		/* when icon layer disappear, enable ultra low power aod immediately */
 		if (!p_oplus_ofp_params->ultra_low_power_aod_state) {
