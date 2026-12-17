@@ -36,7 +36,7 @@
 #include <oplus_mms_gauge.h>
 #include <oplus_mms.h>
 #include <oplus_chg_pps.h>
-#include <../voocphy/oplus_adsp_voocphy.h>
+#include "../voocphy/oplus_adsp_voocphy.h"
 #include "oplus_hal_sm8450.h"
 #include <oplus_chg_ufcs.h>
 #include <oplus_impedance_check.h>

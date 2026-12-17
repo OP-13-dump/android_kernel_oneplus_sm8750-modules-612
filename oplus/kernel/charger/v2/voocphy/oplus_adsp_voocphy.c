@@ -20,9 +20,9 @@
 #include <linux/pm_wakeup.h>
 #include <oplus_chg_module.h>
 #if defined(CONFIG_OPLUS_ADSP_SM8450_CHARGER)
-#include <../charger_ic/oplus_hal_sm8450.h>
+#include "../charger_ic/oplus_hal_sm8450.h"
 #elif defined(CONFIG_OPLUS_ADSP_CHARGER)
-#include <../charger_ic/oplus_hal_adsp.h>
+#include "../charger_ic/oplus_hal_adsp.h"
 #endif
 #include "oplus_adsp_voocphy.h"
 #include "chglib/oplus_chglib.h"

@@ -14,7 +14,7 @@
 #include <oplus_chg_vooc.h>
 #include <oplus_mms_wired.h>
 #include <oplus_chg_comm.h>
-#include <../voocphy/oplus_voocphy.h>
+#include "../oplus_voocphy.h"
 #include "oplus_chglib.h"
 #include <oplus_parallel.h>
 #include <oplus_batt_bal.h>
